@@ -14,4 +14,9 @@ IMAGE_INSTALL:append = " \
     jambhul-network \
     jambhul-device-config \
     jambhul-ssh-access \
+    raspi-gpio \
+    raspi-utils \
+    i2c-tools \
+    dtc \
+    kernel-module-i2c-designware-platform \
 "

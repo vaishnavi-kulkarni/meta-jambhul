@@ -35,3 +35,88 @@ bitbake jambhul-image
 
 The generated image files are placed in
 `tmp/deploy/images/raspberrypi5/` under the build directory.
+
+## Testing the Keyestudio MMA8452Q
+
+### Wiring
+
+Power off the Raspberry Pi before wiring the sensor:
+
+| MMA8452Q module | Raspberry Pi 5 header |
+| --- | --- |
+| `3.3V` | Pin 1 (3.3 V) |
+| `GND` | Pin 6 (ground) |
+| `SDA` | Pin 3 (SDA) |
+| `SCL` | Pin 5 (SCL) |
+
+Use the module's `3.3V` pin, not `VCC_IN`: the
+[Keyestudio guide](https://docs.keyestudio.com/projects/KT0193F/fr/latest/docs/36.html)
+specifies `VCC_IN` for 5 V and `3.3V` for 3.3 V.
+
+### Enable I2C in the image
+
+In the active build's `conf/local.conf`, enable I2C:
+
+```conf
+ENABLE_I2C = "1"
+```
+
+The image recipe includes `i2c-tools` and
+`kernel-module-i2c-designware-platform`. Rebuild and deploy the image, then
+reboot the Raspberry Pi:
+
+```sh
+bitbake jambhul-image
+```
+
+### Load modules and check the bus
+
+As root on the Raspberry Pi, load the I2C userspace interface and the
+DesignWare controller driver:
+
+```sh
+modprobe i2c-dev
+modprobe i2c-designware-platform
+i2cdetect -l
+```
+
+`i2cdetect -l` should list the header bus, typically as `i2c-1`. Manually
+loaded modules remain loaded only until reboot; load them again after
+restarting the Pi if they do not load automatically.
+
+Scan bus 1 to find the sensor:
+
+```sh
+i2cdetect -y 1
+```
+
+The MMA8452Q normally responds at `0x1c` (or `0x1d`, depending on its address
+selection). A scan only checks for an address acknowledgement; read the
+sensor ID register to verify the device:
+
+```sh
+i2ctransfer -y 1 w1@0x1c 0x0d r1
+```
+
+Use `0x1d` instead if that was the address shown by the scan. The expected
+ID is `0x2a`, as specified in the
+[NXP MMA8452Q datasheet](https://www.nxp.com/docs/en/data-sheet/MMA8452Q.pdf).
+
+### Activate the sensor and read X/Y/Z
+
+The sensor starts in standby. `CTRL_REG1` is register `0x2a`; writing
+`0x01` sets its ACTIVE bit:
+
+```sh
+i2ctransfer -y 1 w2@0x1c 0x2a 0x01
+```
+
+Here `w2` sends the register address followed by the value. Read six bytes
+from output registers `0x01` through `0x06` for the raw X/Y/Z samples:
+
+```sh
+i2ctransfer -y 1 w1@0x1c 0x01 r6
+```
+
+Repeat the read while tilting the sensor; the raw values should change. These
+are unconverted sensor bytes, not acceleration values in `g`.
