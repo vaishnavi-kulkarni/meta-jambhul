@@ -13,6 +13,7 @@ IMAGE_INSTALL:append = " \
     net-tools \
     jambhul-network \
     jambhul-device-config \
+    jambhul-hello \
     jambhul-ssh-access \
     raspi-gpio \
     raspi-utils \
